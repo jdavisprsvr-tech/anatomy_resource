@@ -105,3 +105,68 @@ To verify that the application is running, visit:
 `http://127.0.0.1:5001/ping`
 
 The health endpoint should return `pong`.
+
+
+
+Attempt 1 — Access profile without a token
+- Endpoint: GET /auth/me
+- Attack: Attempted to access a protected route without authentication.
+Command:
+curl -i http://127.0.0.1:5001/auth/me
+
+
+Actual result:
+HTTP/1.1 401 UNAUTHORIZED
+
+
+{"msg":"Missing Authorization Header"}
+
+
+Confirmed
+Attempt 2 — Access profile with a tampered token
+- Endpoint: GET /auth/me
+- Attack: Supplied an invalid JWT.
+Command:
+curl -i http://127.0.0.1:5001/auth/me \
+-H "Authorization: Bearer totally.invalid.token"
+
+
+Actual result from your earlier test:
+HTTP/1.1 422 UNPROCESSABLE ENTITY
+
+
+{"msg":"Signature verification failed"}
+
+
+Confirmed
+Notice that your JWT configuration returned 422, not 401, for this invalid token.
+Attempt 3 — Regular user accessing editor dashboard
+- Endpoint: GET /auth/editor-dashboard
+- Attack: Authenticated as a regular user and attempted to access editor-only functionality.
+Actual result you pasted:
+HTTP/1.1 403 FORBIDDEN
+
+
+{
+  "code": "FORBIDDEN",
+  "message": "Content editor access required"
+}
+
+
+Confirmed
+This demonstrates an authorization failure, rather than an authentication failure.
+Attempt 4 — Attempt to change your role through profile update
+- Endpoint: PATCH /auth/me
+- Attack: Attempted to assign yourself the content_editor role.
+Request body:
+{"role":"content_editor"}
+
+
+Actual result previously reported:
+400 BAD REQUEST
+
+
+{
+  "code": "VALIDATION_ERROR",
+  "message": "Only username and email can be updated"
+}
