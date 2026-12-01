@@ -1,9 +1,9 @@
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, g
 from flask_jwt_extended import jwt_required
 
 from ..extensions import db
-from ..auth.decorators import content_editor_required
+from ..auth.decorators import content_editor_required, token_required
 from .models import AnatomyEntry
 
 
@@ -17,6 +17,12 @@ def entry_to_dict(entry):
         "description": entry.description,
         "body_system": entry.body_system,
         "is_published": entry.is_published,
+        "image_url": entry.image_url,
+        "image_alt": entry.image_alt,
+        "image_credit": entry.image_credit,
+        "user_id": entry.user_id,
+        "created_at": entry.created_at.isoformat(),
+        "updated_at": entry.updated_at.isoformat(),
     }
 
 
@@ -70,6 +76,7 @@ def create_entry():
         description=description.strip(),
         body_system=body_system.strip(),
         is_published=is_published,
+        user_id=g.current_user_id,
     )
 
     db.session.add(entry)
@@ -122,3 +129,14 @@ def delete_entry(entry_id):
     db.session.commit()
 
     return "", 204
+
+
+# AUTHENTICATED: Get only the current user's anatomy entries
+@anatomy_bp.get("/mine")
+@token_required
+def get_my_entries():
+    entries = AnatomyEntry.query.filter_by(
+        user_id=g.current_user_id
+    ).all()
+
+    return jsonify([entry_to_dict(entry) for entry in entries]), 200
