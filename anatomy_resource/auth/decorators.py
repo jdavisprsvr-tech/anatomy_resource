@@ -17,7 +17,10 @@ def token_required(fn):
         try:
             user_id = int(identity)
         except (TypeError, ValueError):
-            return jsonify({"error": "Invalid token identity"}), 401
+            return jsonify({
+                "code": "UNAUTHORIZED",
+                "message": "Invalid token identity"
+            }), 401
 
         g.current_user_id = user_id
 
@@ -33,11 +36,15 @@ def content_editor_required(fn):
         user = db.session.get(User, g.current_user_id)
 
         if not user:
-            return jsonify({"error": "User not found"}), 404
+            return jsonify({
+                "code": "NOT_FOUND",
+                "message": "User not found"
+            }), 404
 
         if user.role != "content_editor":
             return jsonify({
-                "error": "Content Editor access required"
+                "code": "FORBIDDEN",
+                "message": "Content Editor access required"
             }), 403
 
         return fn(*args, **kwargs)

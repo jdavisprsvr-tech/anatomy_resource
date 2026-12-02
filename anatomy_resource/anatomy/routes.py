@@ -45,7 +45,10 @@ def get_entry(entry_id):
     ).first()
 
     if not entry:
-        return jsonify({"error": "Anatomy entry not found"}), 404
+        return jsonify({
+        "code": "NOT_FOUND",
+        "message": "Anatomy entry not found"
+    }), 404
 
     return jsonify(entry_to_dict(entry)), 200
 
@@ -54,7 +57,13 @@ def get_entry(entry_id):
 @anatomy_bp.post("/")
 @content_editor_required
 def create_entry():
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "A valid JSON object is required"
+        }), 400
 
     title = data.get("title")
     description = data.get("description")
@@ -66,10 +75,16 @@ def create_entry():
         isinstance(description, str) and description.strip(),
         isinstance(body_system, str) and body_system.strip(),
     ]):
-        return jsonify({"error": "Title, description, and body system are required"}), 400
+       return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "Title, description, and body system are required"
+    }), 400
 
     if not isinstance(is_published, bool):
-        return jsonify({"error": "is_published must be true or false"}), 400
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "is_published must be true or false"
+    }), 400
 
     entry = AnatomyEntry(
         title=title.strip(),
@@ -85,45 +100,74 @@ def create_entry():
     return jsonify(entry_to_dict(entry)), 201
 
 
-# CONTENT EDITOR ONLY: Update an anatomy entry
+# CONTENT EDITOR AND OWNER ONLY: Update an anatomy entry
 @anatomy_bp.put("/<int:entry_id>")
 @content_editor_required
 def update_entry(entry_id):
     entry = db.session.get(AnatomyEntry, entry_id)
 
     if not entry:
-        return jsonify({"error": "Anatomy entry not found"}), 404
+        return jsonify({
+        "code": "NOT_FOUND",
+        "message": "Anatomy entry not found"
+    }), 404
 
-    data = request.get_json(silent=True) or {}
+    if entry.user_id != g.current_user_id:
+        return jsonify({
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to modify this anatomy entry"
+    }), 403
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "A valid JSON object is required"
+        }), 400
 
     for field in ("title", "description", "body_system"):
         if field in data:
             value = data[field]
 
             if not isinstance(value, str) or not value.strip():
-                return jsonify({"error": f"{field} must be a non-empty string"}), 400
+                return jsonify({
+                    "code": "VALIDATION_ERROR",
+                    "message": f"{field} must be a non-empty string"
+                }), 400
 
             setattr(entry, field, value.strip())
 
     if "is_published" in data:
         if not isinstance(data["is_published"], bool):
-            return jsonify({"error": "is_published must be true or false"}), 400
+            return jsonify({
+                "code": "VALIDATION_ERROR",
+                "message": "is_published must be true or false"
+            }), 400
 
         entry.is_published = data["is_published"]
-
     db.session.commit()
 
     return jsonify(entry_to_dict(entry)), 200
 
 
-# CONTENT EDITOR ONLY: Delete an anatomy entry
+# CONTENT EDITOR AND OWNER ONLY: Delete an anatomy entry
 @anatomy_bp.delete("/<int:entry_id>")
 @content_editor_required
 def delete_entry(entry_id):
     entry = db.session.get(AnatomyEntry, entry_id)
 
     if not entry:
-        return jsonify({"error": "Anatomy entry not found"}), 404
+        return jsonify({
+        "code": "NOT_FOUND",
+        "message": "Anatomy entry not found"
+    }), 404
+
+    if entry.user_id != g.current_user_id:
+        return jsonify({
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to modify this anatomy entry"
+    }), 403
 
     db.session.delete(entry)
     db.session.commit()

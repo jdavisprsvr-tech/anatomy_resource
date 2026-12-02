@@ -121,7 +121,7 @@ def admin_register():
         invite_code, expected_code
     ):
         return jsonify({
-            "code": "INVALID_INVITE_CODE",
+            "code": "FORBIDDEN",
             "message": "Invalid invitation code"
         }), 403
 
@@ -205,18 +205,37 @@ def admin_register():
 
 @auth_bp.post("/login")
 def login():
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
 
-    email = data.get("email", "").strip().lower()
-    password = data.get("password", "")
+    if not isinstance(data, dict):
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "A valid JSON object is required"
+        }), 400
 
-    if not email or not password:
-        return jsonify({"error": "Email and password are required"}), 400
+    email = data.get("email")
+    password = data.get("password")
 
+    if not isinstance(email, str) or not email.strip():
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "Email is required and must be a non-empty string"
+        }), 400
+
+    if not isinstance(password, str) or not password.strip():
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "Password is required and must be a non-empty string"
+        }), 400
+
+    email = email.strip().lower()
     user = User.query.filter_by(email=email).first()
 
     if not user or not user.check_password(password):
-        return jsonify({"error": "Invalid email or password"}), 401
+        return jsonify({
+            "code": "UNAUTHORIZED",
+            "message": "Invalid email or password"
+        }), 401
 
     access_token = create_access_token(
         identity=str(user.id),
@@ -240,7 +259,10 @@ def get_current_user():
     user = db.session.get(User, g.current_user_id)
 
     if not user:
-        return jsonify({"error": "User not found"}), 404
+        return jsonify({
+            "code": "NOT_FOUND",
+            "message": "User not found"
+        }), 404
 
     return jsonify({
         "id": user.id,
@@ -284,32 +306,31 @@ def update_current_user():
     if "username" in data:
         username = data["username"]
 
-        if not isinstance(username, str) or not username.strip():
-            return jsonify({
-                "code": "VALIDATION_ERROR",
-                "message": "username must be a non-empty string"
-            }), 400
+    if not isinstance(username, str) or not username.strip():
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "username must be a non-empty string"
+        }), 400
 
-        username = username.strip()
+    username = username.strip()
 
-        if not 3 <= len(username) <= 80:
-            return jsonify({
-                "code": "VALIDATION_ERROR",
-                "message": "username must be between 3 and 80 characters"
-            }), 400
+    if not 3 <= len(username) <= 80:
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "username must be between 3 and 80 characters"
+        }), 400
 
-        existing_user = User.query.filter(
-            User.username == username,
-            User.id != g.current_user_id
-        ).first()
+    existing_user = User.query.filter(
+    User.username == username,
+    User.id != g.current_user_id).first()
 
-        if existing_user:
-            return jsonify({
-                "code": "CONFLICT",
-                "message": "username already in use"
-            }), 409
+    if existing_user:
+        return jsonify({
+            "code": "CONFLICT",
+            "message": "username already in use"
+        }), 409
 
-        user.username = username
+    user.username = username
 
     if "email" in data:
         email = data["email"]
@@ -320,26 +341,25 @@ def update_current_user():
                 "message": "email must be a non-empty string"
             }), 400
 
-        email = email.strip().lower()
+    email = email.strip().lower()
 
-        if len(email) > 120 or "@" not in email:
-            return jsonify({
-                "code": "VALIDATION_ERROR",
-                "message": "email must be valid and no longer than 120 characters"
-            }), 400
+    if len(email) > 120 or "@" not in email:
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "email must be valid and no longer than 120 characters"
+        }), 400
 
-        existing_user = User.query.filter(
-            User.email == email,
-            User.id != g.current_user_id
-        ).first()
+    existing_user = User.query.filter(
+    User.email == email,
+    User.id != g.current_user_id).first()
 
-        if existing_user:
-            return jsonify({
-                "code": "CONFLICT",
-                "message": "email already in use"
-            }), 409
+    if existing_user:
+        return jsonify({
+            "code": "CONFLICT",
+            "message": "email already in use"
+        }), 409
 
-        user.email = email
+    user.email = email
 
     if data:
         try:
