@@ -179,8 +179,51 @@ def delete_entry(entry_id):
 @anatomy_bp.get("/mine")
 @token_required
 def get_my_entries():
-    entries = AnatomyEntry.query.filter_by(
-        user_id=g.current_user_id
-    ).all()
+    DEFAULT_PAGE = 1
+    DEFAULT_PER_PAGE = 20
+    MAX_PER_PAGE = 50
 
-    return jsonify([entry_to_dict(entry) for entry in entries]), 200
+    try:
+        page = int(request.args.get("page", DEFAULT_PAGE))
+        per_page = int(request.args.get("per_page", DEFAULT_PER_PAGE))
+    except (TypeError, ValueError):
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "page and per_page must be integers"
+        }), 400
+
+    if page < 1:
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": "page must be greater than or equal to 1"
+        }), 400
+
+    if per_page < 1 or per_page > MAX_PER_PAGE:
+        return jsonify({
+            "code": "VALIDATION_ERROR",
+            "message": f"per_page must be between 1 and {MAX_PER_PAGE}"
+        }), 400
+
+    pagination = AnatomyEntry.query.filter_by(
+        user_id=g.current_user_id
+    ).order_by(
+        AnatomyEntry.id.asc()
+    ).paginate(
+        page=page,
+        per_page=per_page,
+        max_per_page=MAX_PER_PAGE,
+        error_out=False
+    )
+
+    return jsonify({
+        "items": [
+            entry_to_dict(entry)
+            for entry in pagination.items
+        ],
+        "page": pagination.page,
+        "per_page": pagination.per_page,
+        "total": pagination.total,
+        "pages": pagination.pages,
+        "has_next": pagination.has_next,
+        "has_prev": pagination.has_prev
+    }), 200
