@@ -565,3 +565,164 @@ Future development includes:
 - Image upload and image management functionality
 - Expanded anatomy educational content
 - Production deployment verification
+
+
+## Running Anatomy Resource with Docker Compose
+
+Docker Compose allows the Anatomy Resource API and PostgreSQL database to run together in separate containers without requiring a local Python or PostgreSQL installation.
+
+### 1. Prerequisites
+
+- Docker installed and running.
+- Docker Compose installed.
+- Git installed to clone the repository.
+
+Verify your Docker installation:
+
+```bash
+docker --version
+docker compose version
+```
+
+All commands below should be executed from the Anatomy_Resource project root.
+
+### 2. Environment Variables
+
+Create an environment file using the provided example:
+
+```bash
+cp anatomy_resource/.env.example anatomy_resource/.env
+```
+
+Configure the following variables in `anatomy_resource/.env`:
+
+```env
+SECRET_KEY=replace_with_secure_secret
+JWT_SECRET=replace_with_secure_jwt_secret
+CONTENT_EDITOR_INVITE_CODE=replace_with_secure_invite_code
+JWT_ACCESS_TOKEN_EXPIRES_HOURS=1
+
+DATABASE_URL=sqlite:///dev.db
+
+POSTGRES_USER=anatomy_user
+POSTGRES_PASSWORD=anatomy_demo_password
+POSTGRES_DB=anatomy_resource
+
+COMPOSE_DATABASE_URL=postgresql+psycopg://anatomy_user:anatomy_demo_password@db:5432/anatomy_resource
+```
+
+The PostgreSQL credentials above are intended for local development only. Replace them with secure credentials for production environments.
+
+The DATABASE_URL variable allows local development to continue using SQLite. Docker Compose overrides this variable inside the web container using COMPOSE_DATABASE_URL.
+
+The hostname `db` refers to the PostgreSQL service within the Docker Compose network.
+
+Never commit the actual `.env` file to version control. Only commit `.env.example` with example values and placeholders.
+
+### 3. Build and Run the Application
+
+Build the application image:
+
+```bash
+docker compose --env-file anatomy_resource/.env build web
+```
+
+Start the PostgreSQL database:
+
+```bash
+docker compose --env-file anatomy_resource/.env up -d db
+```
+
+Apply the database migrations:
+
+```bash
+docker compose --env-file anatomy_resource/.env run --rm web \
+flask --app 'anatomy_resource:create_app("production")' db upgrade
+```
+
+Start the complete application stack:
+
+```bash
+docker compose --env-file anatomy_resource/.env up -d
+```
+
+Docker Compose starts two services:
+
+- `db`: PostgreSQL 16 with a persistent named volume and database healthcheck.
+- `web`: The Flask API running through Gunicorn using the production application factory.
+
+The web service waits until PostgreSQL is healthy before starting.
+
+### 4. Verify the Application
+
+Check the status of both services:
+
+```bash
+docker compose --env-file anatomy_resource/.env ps
+```
+
+The database should report a healthy status, and the web service should be running.
+
+Test the API:
+
+```bash
+curl -i http://127.0.0.1:8000/ping
+```
+
+Expected response:
+
+```text
+HTTP/1.1 200 OK
+
+pong
+```
+
+Verify database connectivity through the anatomy entries endpoint:
+
+```bash
+curl -i http://127.0.0.1:8000/anatomy_entries/
+```
+
+A newly initialized database should return an empty JSON array with a 200 OK status.
+
+To view application logs:
+
+```bash
+docker compose --env-file anatomy_resource/.env logs web
+```
+
+### 5. Stop and Restart the Application
+
+Stop and remove the containers and Compose network:
+
+```bash
+docker compose --env-file anatomy_resource/.env down
+```
+
+Database records remain stored in the named PostgreSQL volume, `postgres-data`.
+
+Restart the application:
+
+```bash
+docker compose --env-file anatomy_resource/.env up -d
+```
+
+Existing users, anatomy entries, and other database records remain available after the containers are recreated.
+
+### 6. Reset the Database
+
+To completely remove the containers and database volume:
+
+```bash
+docker compose --env-file anatomy_resource/.env down -v
+```
+
+**Warning:** This permanently deletes the PostgreSQL data stored in the Compose volume. Only use this command when intentionally resetting the database.
+
+After resetting, repeat the database startup and migration commands before starting the web service.
+
+### 7. Data Persistence
+
+PostgreSQL stores its data in a named Docker volume mounted at `/var/lib/postgresql/data`.
+
+Data persistence has been verified by removing and recreating both containers. All existing user accounts and anatomy entries remained available, and previously issued, unexpired JWT access tokens continued to authenticate successfully.
