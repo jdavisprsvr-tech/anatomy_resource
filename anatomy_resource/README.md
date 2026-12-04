@@ -726,3 +726,10 @@ After resetting, repeat the database startup and migration commands before start
 PostgreSQL stores its data in a named Docker volume mounted at `/var/lib/postgresql/data`.
 
 Data persistence has been verified by removing and recreating both containers. All existing user accounts and anatomy entries remained available, and previously issued, unexpired JWT access tokens continued to authenticate successfully.
+
+
+
+
+
+
+

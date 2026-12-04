@@ -32,3 +32,5 @@ instance/
 
 # Operating system
 .DS_Store
+.neon
+node_modules/
