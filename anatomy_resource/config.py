@@ -50,6 +50,11 @@ class ProductionConfig(Config):
 
     SQLALCHEMY_DATABASE_URI = DATABASE_URL
 
+    SQLALCHEMY_ENGINE_OPTIONS = {
+    "pool_pre_ping": True,
+    "pool_recycle": 300,
+}
+
 
 config_map = {
     "development": DevelopmentConfig,
